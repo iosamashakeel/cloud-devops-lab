@@ -1,0 +1,39 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+  namespace: gateway-demo
+spec:
+  parentRefs:
+    - name: web-gateway
+  # Rules are evaluated in order; the first rule whose matches all hold wins.
+  rules:
+    # 1. Header-based routing: clients asking for v2 always get v2.
+    - matches:
+        - headers:
+            - type: Exact
+              name: X-Version
+              value: v2
+      backendRefs:
+        - name: demo-v2
+          port: 8080
+    # 2. Path-based routing: everything under /api goes to v2.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: demo-v2
+          port: 8080
+    # 3. Default: canary split, 90% v1 / 10% v2.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: demo-v1
+          port: 8080
+          weight: 90
+        - name: demo-v2
+          port: 8080
+          weight: 10
