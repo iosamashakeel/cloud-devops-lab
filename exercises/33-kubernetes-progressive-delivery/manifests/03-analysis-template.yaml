@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: smoke-test
+  namespace: rollout-demo
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: smoke-test
+      successCondition: result == 'ok'
+      provider:
+        job:
+          spec:
+            backoffLimit: 1
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: curl
+                    image: curlimages/curl:8.10.1
+                    command: ["sh", "-c"]
+                    args:
+                      - >-
+                        curl -sf
+                        http://{{args.service-name}}.rollout-demo.svc.cluster.local:8080/health
+                        | grep -q ok && echo ok || echo fail
