@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: lab
+  namespace: argocd
+spec:
+  description: Lab project — only this repo, only the gitops-demo namespace
+  sourceRepos:
+    - https://github.com/iosamashakeel/cloud-devops-lab.git
+  destinations:
+    - namespace: gitops-demo
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
