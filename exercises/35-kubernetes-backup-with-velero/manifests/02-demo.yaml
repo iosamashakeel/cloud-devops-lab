@@ -1,0 +1,62 @@
+# Demo app: a notes API whose data lives on a PVC.
+# The pod annotation opts the volume into Velero's file-system backup,
+# which is what makes the notes survive a restore (see README).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: demo-data
+  namespace: backup-demo
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo
+  namespace: backup-demo
+  labels:
+    app: demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+      annotations:
+        backup.velero.io/backup-volumes: data
+    spec:
+      containers:
+        - name: demo
+          image: lab-demo:35
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "v1"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: demo-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo
+  namespace: backup-demo
+spec:
+  selector:
+    app: demo
+  ports:
+    - port: 8080
+      targetPort: 8080

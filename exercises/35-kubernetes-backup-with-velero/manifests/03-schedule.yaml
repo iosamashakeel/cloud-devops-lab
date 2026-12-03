@@ -1,0 +1,15 @@
+# Nightly backup of the demo namespace, kept for 7 days.
+# In production this would cover every namespace that matters and use a
+# longer retention; here it exists so learners can watch a scheduled
+# backup appear without creating one by hand.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: demo-nightly
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"
+  template:
+    includedNamespaces:
+      - backup-demo
+    ttl: 168h
