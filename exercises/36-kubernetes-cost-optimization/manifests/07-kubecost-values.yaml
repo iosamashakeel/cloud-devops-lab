@@ -1,0 +1,31 @@
+# Kubecost values for a small lab install (helm values file).
+# Install with:
+#   helm repo add kubecost https://kubecost.github.io/cost-analyzer/
+#   helm repo update
+#   helm install kubecost kubecost/cost-analyzer \
+#     --namespace kubecost --create-namespace \
+#     -f manifests/07-kubecost-values.yaml
+# Then open the UI:
+#   kubectl port-forward svc/kubecost-cost-analyzer -n kubecost 9090:9090
+# (http://localhost:9090). Numbers on kind are estimates from node
+# prices, not a real cloud bill — the breakdown is what matters.
+kubecostProductConfigs:
+  # Keep the bundled Prometheus small: this is a lab, not production.
+  prometheus:
+    server:
+      persistentVolume:
+        size: 8Gi
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 1Gi
+  # Single replica, no HA: fine for a lab cluster.
+  kubecostModel:
+    replicas: 1
+  # Disable the parts a kind cluster does not need.
+  global:
+    notifications:
+      enabled: false

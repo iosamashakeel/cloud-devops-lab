@@ -1,0 +1,30 @@
+# Vertical Pod Autoscaler in recommendation mode (updateMode: "Off").
+# It watches real usage and writes a recommendation into its status,
+# but never changes the Deployment. That is the safe way to start with
+# VPA: trust the numbers first, switch to "Auto" only when you have
+# seen good recommendations for a while.
+#
+# Read the recommendation with:
+#   kubectl get vpa demo-rightsized -n cost-demo -o yaml
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: demo-rightsized
+  namespace: cost-demo
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: demo-rightsized
+  updatePolicy:
+    updateMode: "Off"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: demo
+        minAllowed:
+          cpu: 50m
+          memory: 64Mi
+        maxAllowed:
+          cpu: "1"
+          memory: 1Gi
+        controlledResources: ["cpu", "memory"]

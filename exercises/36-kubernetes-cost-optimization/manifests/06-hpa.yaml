@@ -1,0 +1,23 @@
+# Horizontal Pod Autoscaler for the right-sized Deployment: scale the
+# replica count on CPU utilization (50% of the 100m request = 50m).
+# HPA manages replica count; VPA manages requests. Never let both
+# manage the same thing on the same workload.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: demo-rightsized
+  namespace: cost-demo
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: demo-rightsized
+  minReplicas: 3
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

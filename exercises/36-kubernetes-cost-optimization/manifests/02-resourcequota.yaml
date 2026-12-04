@@ -1,0 +1,17 @@
+# Namespace-wide ceiling on total requested resources. The two demo
+# Deployments together request 6.3 CPU / 6.4 Gi, which just fits: the
+# wasteful one (3 x 2 CPU) plus the right-sized one (3 x 100m). Any
+# further workload that would push the namespace over the cap is
+# rejected by the API server instead of silently over-committing.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+  namespace: cost-demo
+spec:
+  hard:
+    requests.cpu: "7"
+    requests.memory: 7Gi
+    limits.cpu: "14"
+    limits.memory: 14Gi
+    pods: "10"
