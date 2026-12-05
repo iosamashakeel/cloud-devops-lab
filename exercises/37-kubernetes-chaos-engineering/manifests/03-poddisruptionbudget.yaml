@@ -1,0 +1,13 @@
+# At most one demo pod may be voluntarily disrupted at a time.
+# Chaos Mesh respects this: a pod-kill experiment against all three
+# pods still leaves two running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: demo-pdb
+  namespace: chaos-demo
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: chaos-demo

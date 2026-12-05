@@ -1,0 +1,11 @@
+# Helm values for the Chaos Mesh chart. kind runs containerd, so the
+# daemon needs the containerd runtime and socket path; the defaults
+# assume docker and will silently do nothing on kind. The dashboard
+# is enabled without authentication: fine for a local lab, never for
+# a shared cluster.
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+
+dashboard:
+  create: true

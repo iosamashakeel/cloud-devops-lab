@@ -1,0 +1,17 @@
+# Kill exactly one demo pod, once, for 30 seconds. The Deployment
+# recreates it; the Service keeps answering. Apply with:
+#   kubectl apply -f manifests/04-podchaos-kill.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: kill-one-pod
+  namespace: chaos-demo
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - chaos-demo
+    labelSelectors:
+      app: chaos-demo
+  duration: "30s"

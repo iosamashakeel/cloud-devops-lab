@@ -1,0 +1,21 @@
+# Push one demo pod to 80% CPU for 60 seconds, using a single
+# stress worker. The pod has a 500 m CPU limit, so it throttles
+# instead of starving its neighbours. Apply with:
+#   kubectl apply -f manifests/06-stresschaos.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: stress-one-pod-cpu
+  namespace: chaos-demo
+spec:
+  mode: one
+  selector:
+    namespaces:
+      - chaos-demo
+    labelSelectors:
+      app: chaos-demo
+  stressors:
+    cpu:
+      workers: 1
+      load: 80
+  duration: "60s"

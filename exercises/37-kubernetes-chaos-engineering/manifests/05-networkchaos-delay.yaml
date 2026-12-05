@@ -1,0 +1,22 @@
+# Add 300 ms of latency (plus 50 ms jitter) to traffic going to the
+# demo pods, for 60 seconds. Apply with:
+#   kubectl apply -f manifests/05-networkchaos-delay.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: delay-demo-traffic
+  namespace: chaos-demo
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces:
+      - chaos-demo
+    labelSelectors:
+      app: chaos-demo
+  delay:
+    latency: "300ms"
+    correlation: "50"
+    jitter: "50ms"
+  direction: to
+  duration: "60s"
