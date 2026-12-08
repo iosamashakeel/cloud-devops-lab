@@ -1,0 +1,16 @@
+# PodDisruptionBudget: the guardrail for scale-down and node drains.
+# At least 1 replica must stay available, so a consolidating
+# autoscaler (or a node drain) can never take the whole app down at
+# once. With 2 replicas at rest, minAvailable: 1 is the safe default;
+# raising it to 2 would block every voluntary disruption.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: demo-spiky
+  namespace: autoscale-demo
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: autoscale-demo
+      workload: spiky

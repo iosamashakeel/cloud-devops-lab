@@ -1,0 +1,24 @@
+# Horizontal Pod Autoscaler for the spiky Deployment: scale the
+# replica count on CPU utilization (50% of the 100m request = 50m).
+# HPA manages replica count only. When the node runs out of capacity
+# the extra replicas go Pending — that is the cluster autoscaler's
+# job, not the HPA's, and the two have to work together.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: demo-spiky
+  namespace: autoscale-demo
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: demo-spiky
+  minReplicas: 2
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

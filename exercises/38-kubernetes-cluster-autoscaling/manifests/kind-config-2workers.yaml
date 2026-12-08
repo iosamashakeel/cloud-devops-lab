@@ -1,0 +1,10 @@
+# Two-worker cluster used by ./scripts/scale-test.sh --scale-out.
+# This is the "after" state of a scale-out: the autoscaler added a
+# node, so the pods that were Pending now have somewhere to run.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: lab-autoscale
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker

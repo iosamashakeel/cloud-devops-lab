@@ -1,0 +1,82 @@
+# Karpenter configuration for a real EKS cluster (NOT applied on kind —
+# Karpenter provisions nodes through the AWS API, which kind does not
+# have). Apply these files to EKS after installing Karpenter with the
+# values in 05-karpenter-values.yaml. They show the decisions a real
+# cluster autoscaler makes; the kind lab in this exercise demonstrates
+# the trigger side (Pending pods) that these files react to.
+#
+# NodePool: what Karpenter is allowed to provision.
+# - Any instance in the c, m, r families, any size, spot preferred
+#   with on-demand fallback — Karpenter picks the cheapest instance
+#   type that fits the pending pods.
+# - Nodes expire after 30 days (ttl) so the fleet is regularly
+#   refreshed onto newer instance types and AMIs.
+# - Consolidation is on: Karpenter continuously looks for nodes it
+#   can empty and replace with something cheaper or smaller.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: default
+spec:
+  template:
+    metadata:
+      labels:
+        purpose: lab-workloads
+    spec:
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]
+        - key: karpenter.k8s.aws/instance-family
+          operator: In
+          values: ["c5", "c6i", "c7i", "m5", "m6i", "m7i", "r5", "r6i", "r7i"]
+        - key: karpenter.k8s.aws/instance-size
+          operator: NotIn
+          values: ["nano", "micro", "small"]
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+      expireAfter: 720h
+  limits:
+    cpu: 100
+    memory: 200Gi
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s
+    budgets:
+      - nodes: "10%"
+---
+# EC2NodeClass: how the provisioned nodes are built.
+# - The EKS node role and subnets/security groups come from your
+#   cluster; replace the placeholders with real values before applying.
+# - Amazon Linux 2023 is the default AMI family for Karpenter on EKS.
+# - Block device mappings give the nodes a 20 Gi root volume.
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  role: "arn:aws:iam::123456789012:role/KarpenterNodeRole"
+  amiFamily: AL2023
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "lab-cluster"
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: "lab-cluster"
+  blockDeviceMappings:
+    - deviceName: /dev/xvda
+      ebs:
+        volumeSize: 20Gi
+        volumeType: gp3
+        deleteOnTermination: true
+  tags:
+    Name: karpenter-lab-node
+    ManagedBy: karpenter

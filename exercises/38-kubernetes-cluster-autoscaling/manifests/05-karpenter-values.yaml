@@ -1,0 +1,45 @@
+# Helm values for installing Karpenter on EKS (NOT applied on kind).
+#
+#   helm repo add karpenter oci://public.ecr.aws/karpenter
+#   helm upgrade --install karpenter karpenter/karpenter \
+#     --namespace karpenter --create-namespace \
+#     --version 1.0.0 -f manifests/05-karpenter-values.yaml
+#
+# Replace CLUSTER_NAME and CLUSTER_ENDPOINT with your EKS cluster.
+# The service account needs the Karpenter controller IAM role
+# (IRSA) — see the Karpenter docs for the trust policy.
+controller:
+  image:
+    repository: public.ecr.aws/karpenter/controller
+    tag: "1.0.0"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+settings:
+  clusterName: "lab-cluster"
+  clusterEndpoint: "https://REPLACE-WITH-YOUR-EKS-ENDPOINT"
+  interruptionQueue: "lab-cluster"
+
+# Run two controller replicas so a Karpenter upgrade does not leave
+# the cluster without an autoscaler.
+replicas: 2
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/KarpenterControllerRole"
+
+# Keep Karpenter off the nodes it manages: tolerate nothing, and
+# schedule it on the managed node group that already exists.
+tolerations: []
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: karpenter.sh/nodepool
+              operator: DoesNotExist

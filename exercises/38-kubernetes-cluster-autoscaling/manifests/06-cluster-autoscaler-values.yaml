@@ -1,0 +1,52 @@
+# Helm values for the classic Cluster Autoscaler on EKS (NOT applied
+# on kind). The contrast with Karpenter is the point of this file:
+# the Cluster Autoscaler scales node groups you define in advance,
+# and it is deliberately slower and more conservative.
+#
+#   helm repo add autoscaler https://kubernetes.github.io/autoscaler
+#   helm upgrade --install cluster-autoscaler autoscaler/cluster-autoscaler \
+#     --namespace kube-system \
+#     -f manifests/06-cluster-autoscaler-values.yaml
+#
+# Replace CLUSTER_NAME and the node-group names with your real ones.
+# One autoscaler per cluster; it discovers node groups by tag
+# (k8s.io/cluster-autoscaler/enabled + the cluster name).
+autoDiscovery:
+  clusterName: "lab-cluster"
+
+awsRegion: "eu-central-1"
+
+# The service account needs the AutoScaling permissions for the node
+# groups (IRSA role) — see the Cluster Autoscaler docs.
+rbac:
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/ClusterAutoscalerRole"
+
+extraArgs:
+  # Do not scale a node group below 1 node — an empty group cannot
+  # be scaled back up by the autoscaler in some setups.
+  scale-down-unneeded-time: 10m
+  # Wait 10 minutes after a scale-up before considering scale-down,
+  # so a flapping workload does not churn nodes.
+  scale-down-delay-after-add: 10m
+  # Give a fresh node 10 minutes to become useful before judging it.
+  scale-down-delay-after-failure: 3m
+  # Skip nodes that run system pods (kube-system) when scaling down.
+  skip-nodes-with-system-pods: true
+  # Skip nodes with local storage (emptyDir) — draining them loses data.
+  skip-nodes-with-local-storage: true
+  # Never scale a node group above 10 nodes without a human decision.
+  max-node-provision-time: 15m
+  # Balance similar node groups across availability zones.
+  balance-similar-node-groups: true
+  # Be more aggressive about expiring old nodes.
+  scale-down-utilization-threshold: 0.5
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 300Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
