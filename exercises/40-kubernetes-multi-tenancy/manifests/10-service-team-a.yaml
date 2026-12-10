@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-a
+  namespace: team-a
+spec:
+  selector:
+    app: demo-a
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-b
+  namespace: team-b
+spec:
+  selector:
+    app: demo-b
+  ports:
+    - port: 8080
+      targetPort: 8080
