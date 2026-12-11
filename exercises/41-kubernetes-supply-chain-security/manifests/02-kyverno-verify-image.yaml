@@ -1,0 +1,49 @@
+# Kyverno policy: only cosign-signed images may run in the
+# supply-chain-demo namespace.
+#
+# DO NOT apply this file directly. It contains a placeholder where
+# the real public key goes (the line marked COSIGN_PUBLIC_KEY
+# below, inside the verifyImages rule).
+# ./scripts/sign.sh generates the keypair, signs the image, and
+# renders the real policy to generated/verify-image-policy.yaml
+# with the actual public key substituted. Apply that file instead.
+#
+# Why a generated file instead of a static one? A signature check
+# is only meaningful if the policy holds YOUR public key. A
+# committed key would belong to whoever created the repo, and
+# anyone could sign with their own key and pass the check. Each
+# cluster generates its own keypair, so each cluster renders its
+# own policy. In production the key lives in a KMS or in a
+# ConfigMap managed by your platform team, not in git.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-signed-images
+  annotations:
+    policies.kyverno.io/title: Verify Signed Images
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/description: >-
+      Require every container image in the supply-chain-demo
+      namespace to carry a valid cosign signature from the
+      cluster's signing key. Unsigned or tampered images are
+      rejected at admission, before any pod starts.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-image-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - supply-chain-demo
+      verifyImages:
+        - imageReferences:
+            - "localhost:5001/*"
+          attestors:
+            - entries:
+                - keys:
+                    publicKeys: |-
+                      {{COSIGN_PUBLIC_KEY}}

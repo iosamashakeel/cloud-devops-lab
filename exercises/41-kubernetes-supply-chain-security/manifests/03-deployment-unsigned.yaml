@@ -1,0 +1,45 @@
+# THE UNSIGNED WORKLOAD: the same demo app, pushed under a
+# different tag (localhost:5001/demo-app:unsigned) and deliberately
+# NEVER signed. Applying this file after the Kyverno policy is in
+# place must be rejected at admission: the image has no cosign
+# signature, so no pod is ever created for it.
+#
+# Use it in ./scripts/verify.sh to prove the policy actually
+# blocks something. If this Deployment ever applies cleanly, the
+# policy is not enforcing.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-unsigned
+  namespace: supply-chain-demo
+  labels:
+    app: supply-chain-demo
+    workload: unsigned
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: supply-chain-demo
+      workload: unsigned
+  template:
+    metadata:
+      labels:
+        app: supply-chain-demo
+        workload: unsigned
+    spec:
+      containers:
+        - name: demo
+          image: localhost:5001/demo-app:unsigned
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "41-unsigned"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

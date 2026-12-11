@@ -1,0 +1,17 @@
+# kind cluster for the supply-chain lab. The containerd patch
+# points the local registry (localhost:5001, container name
+# kind-registry, started by ./scripts/setup.sh) at the address the
+# nodes can reach it under: kind-registry:5001 on the kind network.
+# This is the standard kind local-registry pattern from the kind
+# docs — without it, nodes cannot pull from the registry and
+# cosign has nowhere to store signatures.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: lab-supply-chain
+nodes:
+  - role: control-plane
+  - role: worker
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:5001"]
+      endpoint = ["http://kind-registry:5001"]
