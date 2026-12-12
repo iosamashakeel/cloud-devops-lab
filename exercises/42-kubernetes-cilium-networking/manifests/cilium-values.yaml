@@ -1,0 +1,16 @@
+# Helm values for the Cilium install used by scripts/setup.sh.
+# kubeProxyReplacement replaces kube-proxy; hubble enables the
+# observability UI and CLI used in the README.
+kubeProxyReplacement: true
+k8sServiceHost: kind-cilium-lab-control-plane
+k8sServicePort: 6443
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+operator:
+  replicas: 1
+ipam:
+  mode: kubernetes

@@ -1,0 +1,31 @@
+# Egress policy for the frontend: DNS (kube-dns) and the backend service
+# are allowed, everything else — including the internet — is denied.
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: frontend-egress
+  namespace: cilium-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: frontend
+  egress:
+    # Allow DNS lookups against kube-dns (port 53, UDP and TCP).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:app.kubernetes.io/name: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Allow the backend service.
+    - toEndpoints:
+        - matchLabels:
+            app: backend
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

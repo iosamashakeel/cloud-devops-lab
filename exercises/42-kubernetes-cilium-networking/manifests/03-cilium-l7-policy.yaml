@@ -1,0 +1,27 @@
+# L7-aware policy: the frontend may call GET /api/hello and GET /healthz
+# on the backend, but POST /api/admin is denied at the HTTP layer.
+# Everything else (any other method/path, any other destination) is denied
+# because this policy selects the backend and lists no other egress.
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: backend-l7
+  namespace: cilium-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: backend
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: frontend
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+                path: "/api/hello"
+              - method: "GET"
+                path: "/healthz"

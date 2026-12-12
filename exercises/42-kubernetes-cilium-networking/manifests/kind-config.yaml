@@ -1,0 +1,11 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cilium-lab
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+# Cilium replaces kube-proxy and the default CNI, so both are disabled here.
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: "none"
