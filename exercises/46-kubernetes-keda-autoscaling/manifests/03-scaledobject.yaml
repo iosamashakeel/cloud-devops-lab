@@ -1,0 +1,30 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: keda-lab
+  labels:
+    app: worker
+spec:
+  scaleTargetRef:
+    name: worker
+  # Scale to zero when the queue is empty - the one thing a
+  # plain HPA cannot do.
+  minReplicaCount: 0
+  maxReplicaCount: 10
+  # Check the queue every 5s (default is 30s; short here so
+  # the lab reacts while you watch).
+  pollingInterval: 5
+  # Queue must stay empty this long before the last worker is
+  # removed. Short for the lab; production usually uses
+  # minutes to avoid flapping on bursty queues.
+  cooldownPeriod: 30
+  triggers:
+    - type: redis
+      metadata:
+        address: redis.keda-lab.svc.cluster.local:6379
+        listName: jobs
+        # Target: one worker per 5 queued jobs. 25 jobs ->
+        # ~5 workers. This is an average target fed to the
+        # HPA KEDA manages, not a hard ratio.
+        listLength: "5"

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: keda-lab
+  labels:
+    app: worker
+spec:
+  # KEDA owns this number from now on. Starting at 0 is the
+  # point of the exercise: no queue, no workers, no cost.
+  # Do not also manage replicas with kubectl scale - KEDA's
+  # HPA will fight you and win.
+  replicas: 0
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      # Give a worker time to finish its current 5s job when
+      # KEDA scales in, instead of killing it mid-job.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: worker
+          image: keda-worker:latest
+          # Built locally and loaded into kind; never pull.
+          imagePullPolicy: Never
+          env:
+            - name: REDIS_HOST
+              value: redis
+            - name: QUEUE_NAME
+              value: jobs
+            - name: PROCESS_SECONDS
+              value: "5"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+            capabilities:
+              drop:
+                - ALL
