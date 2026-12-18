@@ -1,0 +1,92 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch-report
+  namespace: sidecar-lab
+  labels:
+    app: batch-report
+spec:
+  backoffLimit: 0
+  # Clean the finished Job (and its logs) up after 5 minutes.
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: batch-report
+    spec:
+      restartPolicy: Never
+      initContainers:
+        # Create the log file first: the shipper waits for it
+        # before reporting ready, and the main container waits
+        # for the shipper, so without this step they would
+        # wait on each other forever.
+        - name: prepare-log-dir
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          command: ["python3", "-c", "import pathlib; p = pathlib.Path('/var/log/app/access.log'); p.parent.mkdir(parents=True, exist_ok=True); p.touch(exist_ok=True); print('log file ready')"]
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        # Same native sidecar as the Deployment. The key
+        # behaviour here: when the main container exits,
+        # Kubernetes sends SIGTERM to the sidecar, so the pod
+        # can reach Succeeded and the Job completes. An
+        # old-style sidecar in `containers:` would run
+        # forever and this Job would never finish.
+        - name: log-shipper
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          restartPolicy: Always
+          command: ["python3", "/app/shipper.py"]
+          env:
+            - name: LOG_FILE
+              value: /var/log/app/access.log
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+              readOnly: true
+          startupProbe:
+            exec:
+              command: ["python3", "-c", "import pathlib, sys; sys.exit(0 if pathlib.Path('/tmp/shipper-ready').exists() else 1)"]
+            periodSeconds: 1
+            failureThreshold: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: batch
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          command: ["python3", "/app/job.py"]
+          env:
+            - name: LOG_FILE
+              value: /var/log/app/access.log
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: logs
+          emptyDir: {}

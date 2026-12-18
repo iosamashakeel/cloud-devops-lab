@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: sidecar-lab
+  labels:
+    app: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      initContainers:
+        # A plain init container: runs to completion before
+        # anything else, then exits and never comes back.
+        - name: prepare-log-dir
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          command: ["python3", "-c", "import pathlib; p = pathlib.Path('/var/log/app/access.log'); p.parent.mkdir(parents=True, exist_ok=True); p.touch(exist_ok=True); print('log file ready')"]
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        # THE native sidecar: an init container with
+        # restartPolicy: Always (GA since Kubernetes 1.29).
+        # It starts before the main container, keeps running
+        # for the pod's whole life, is restarted if it crashes,
+        # and is terminated only after the main container exits.
+        - name: log-shipper
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          restartPolicy: Always
+          command: ["python3", "/app/shipper.py"]
+          env:
+            - name: LOG_FILE
+              value: /var/log/app/access.log
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+              readOnly: true
+          # The main container does not start until this probe
+          # passes, so the shipper is tailing before the app
+          # writes its first line. An old-style sidecar could
+          # not guarantee that ordering.
+          startupProbe:
+            exec:
+              command: ["python3", "-c", "import pathlib, sys; sys.exit(0 if pathlib.Path('/tmp/shipper-ready').exists() else 1)"]
+            periodSeconds: 1
+            failureThreshold: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: web
+          image: sidecar-demo:latest
+          imagePullPolicy: Never
+          command: ["python3", "/app/server.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: LOG_FILE
+              value: /var/log/app/access.log
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log/app
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: logs
+          emptyDir: {}
