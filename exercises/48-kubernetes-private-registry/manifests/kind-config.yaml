@@ -1,0 +1,12 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+# Tell containerd on the node that images named localhost:5001/...
+# are actually served by the kind-registry container on the kind
+# Docker network, over plain HTTP. This is the same mirror
+# mechanism used for pull-through caches and air-gapped setups.
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:5001"]
+      endpoint = ["http://kind-registry:5000"]
