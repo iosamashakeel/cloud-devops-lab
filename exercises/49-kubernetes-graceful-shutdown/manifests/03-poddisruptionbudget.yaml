@@ -1,0 +1,17 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  namespace: graceful-lab
+spec:
+  # Of 3 replicas, at least 2 must stay available during
+  # voluntary disruptions (node drain, cluster upgrade,
+  # autoscaler scale-down). A drain that would break this is
+  # refused and retried, not forced.
+  # Note what a PDB does NOT cover: pod deletion, node
+  # failure, OOMKill, and Deployment rollouts (those are
+  # governed by maxUnavailable instead).
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: web

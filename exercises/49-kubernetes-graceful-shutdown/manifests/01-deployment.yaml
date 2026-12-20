@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: graceful-lab
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Never drop below 3 available pods during a rollout.
+      # Combined with the PDB, capacity survives both rollouts
+      # and node drains.
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Budget for the whole termination sequence: preStop
+      # hook + app drain. Must exceed preStop (5s) + drain
+      # (5s) with headroom, or the kubelet SIGKILLs mid-drain.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: web
+          image: graceful-demo:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DRAIN_SECONDS
+              value: "5"
+          lifecycle:
+            preStop:
+              # Endpoint removal is not instant: kube-proxy and
+              # ingress controllers learn about it over a few
+              # seconds. Sleeping here, while still serving,
+              # covers that window. SIGTERM is only sent after
+              # the hook finishes.
+              exec:
+                command: ["sleep", "5"]
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
