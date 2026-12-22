@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-client
+  namespace: token-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-client
+  template:
+    metadata:
+      labels:
+        app: api-client
+    spec:
+      serviceAccountName: api-client
+      # Belt and braces: even the default token mount is off.
+      # The only credential in the pod is the projected one.
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: token-lab-app:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            - name: TOKEN_PATH
+              value: /var/run/secrets/tokens/api-token
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            - name: credentials
+              mountPath: /var/run/secrets/tokens
+              readOnly: true
+      volumes:
+        # A projected volume combines several sources into one
+        # directory. Here: a short-lived, audience-bound SA
+        # token plus downward-API pod metadata.
+        - name: credentials
+          projected:
+            defaultMode: 0o400
+            sources:
+              - serviceAccountToken:
+                  path: api-token
+                  # Only the payments API should accept this
+                  # token. A leaked token is useless against
+                  # the Kubernetes API itself, whose audience
+                  # is different.
+                  audience: payments-api
+                  # One hour. The kubelet refreshes the file
+                  # before it expires (at 80% of lifetime or
+                  # one hour, whichever comes first), so the
+                  # app must re-read it instead of caching it.
+                  expirationSeconds: 3600
+              - downwardAPI:
+                  items:
+                    - path: pod-name
+                      fieldRef:
+                        fieldPath: metadata.name
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
