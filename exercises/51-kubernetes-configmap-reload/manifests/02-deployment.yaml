@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: config-app
+  namespace: config-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: config-app
+  template:
+    metadata:
+      labels:
+        app: config-app
+    spec:
+      containers:
+        - name: app
+          image: config-lab-app:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          env:
+            # Path 1: env var. Copied into the process at
+            # start; later ConfigMap edits never reach it.
+            - name: GREETING
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: greeting
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: CONFIG_PATH
+              value: /etc/app-config/config.json
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          volumeMounts:
+            # Path 2: mounted file. No subPath here on
+            # purpose: subPath mounts are pinned at start
+            # and never receive ConfigMap updates.
+            - name: config
+              mountPath: /etc/app-config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: app-config
+            items:
+              - key: config.json
+                path: config.json

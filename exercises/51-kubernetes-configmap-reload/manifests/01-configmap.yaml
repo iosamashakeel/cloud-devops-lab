@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: config-lab
+data:
+  # Consumed as an env var: frozen at container start.
+  greeting: hello-v1
+  # Consumed as a mounted file: kubelet keeps it in sync.
+  config.json: |
+    {
+      "greeting": "hello-v1",
+      "version": 1,
+      "feature_flag": false
+    }
