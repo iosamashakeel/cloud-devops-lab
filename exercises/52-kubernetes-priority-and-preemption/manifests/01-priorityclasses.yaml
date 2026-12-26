@@ -1,0 +1,21 @@
+# PriorityClasses are cluster-scoped: they are not namespaced,
+# and creating one is usually a platform-team decision, because
+# a high value lets a workload evict other people's pods.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: lab-low
+value: 1000
+globalDefault: false
+description: "Batch/filler work. First to be preempted."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: lab-high
+value: 100000
+globalDefault: false
+# Default preemptionPolicy is PreemptLowerPriority. Setting it
+# to Never would let these pods jump the scheduling queue
+# without ever evicting a running pod (see README task 1).
+description: "Critical work. May preempt lab-low pods."
